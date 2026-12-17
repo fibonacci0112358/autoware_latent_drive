@@ -78,6 +78,19 @@ planner with the stop point fixer off: from a standstill the model plans a slow 
 `force_stop_close_stopped_trajectories` turns into a stop every time, so the ego never starts. Obstacle and
 traffic-light stops stay on.
 
+## Limitations
+
+- **Autoware's comfortable stop does not slow the ego.** In our closed-loop runs Autoware's MRM went to
+  `COMFORTABLE_STOP` (after a localization warning, an AEB error or a trajectory-validation error) and stayed
+  there, but the ego kept its speed. Autoware applies a comfortable stop as a velocity limit
+  (`/planning/scenario_planning/max_velocity`), while the `autoware_trajectory_modifier` of this launch reads
+  `/planning/scenario_planning/max_velocity_default` (its launch default). The emergency stop, applied by the
+  control command gate, does stop the ego.
+- **Camera only.** LatentDrive reads no objects, no LiDAR and no traffic-light recognition; other road users and
+  lights reach it only through the camera, and Autoware's downstream checks (the obstacle and traffic-light stops of
+  `autoware_trajectory_modifier`, the planning validator, AEB) act on its plan. See the
+  [model card](https://huggingface.co/AutowareFoundation/latent_drive) for the model's own limitations.
+
 ## Build and test
 
 In an Autoware workspace: the bridge needs Autoware's message packages and `autoware_trajectory_modifier` when it

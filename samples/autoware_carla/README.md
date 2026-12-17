@@ -108,5 +108,7 @@ CARLA 14.9 GB, Autoware with LatentDrive 3.4 GB, the world model 32.9 GB. These 
 - **NVIDIA H100.** Autoware's CUDA packages are built for sm_75, 86, 87, 89, 110 and 120 but not sm_90: on an H100
   the LiDAR detector aborts its container and the ego never moves. Rebuild them with
   `-DCUDA_NVCC_FLAGS="-gencode;arch=compute_90,code=sm_90"`.
+- **MRM.** Autoware's comfortable stop does not slow the ego in this pipeline; see the bridge's
+  [limitations](../../ros2/autoware_latent_drive_bridge/README.md#limitations).
 - LatentDrive is a research model; see the limitations on its
   [model card](https://huggingface.co/AutowareFoundation/latent_drive).
