@@ -56,6 +56,7 @@ With the Sim-Auto camera, the same pipeline drove five Town10HD_Opt scenes of au
 | right turn | 1676 (51.76) | 9445, 4246 | 4246 | passed | 24.9 s |
 | straight | 3468 (10.08) | 8163, 1942 | 1942 | passed | 17.5 s |
 
+All runs on this page used start assist at 2 m/s (`latentdrive_start_assist_speed_mps:=2.0`, see the notes).
 On three NVIDIA H100 GPUs (CARLA; Autoware with LatentDrive; the world model), at the simulation's 0.05 s step
 with no real-time cap unless noted. LatentDrive planned at 10 Hz on every camera frame, about 3.6 ms per plan. GPU memory:
 CARLA 14.9 GB, Autoware with LatentDrive 3.4 GB, the world model 32.9 GB. These are single runs; in each of
