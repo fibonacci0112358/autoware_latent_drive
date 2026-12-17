@@ -21,7 +21,6 @@ from __future__ import annotations
 import math
 import time
 import uuid
-from collections import deque
 from typing import Optional
 
 import cv2
@@ -41,6 +40,7 @@ from unique_identifier_msgs.msg import UUID
 
 from .lanelet_map import LaneletCenterlines
 from .plan import PLAN_DT_S, plan_to_map
+from .pose_history import PoseHistory
 from .route_points import RoutePointTracker
 
 GENERATOR_UUID = uuid.uuid5(uuid.NAMESPACE_URL, "autoware_latent_drive_bridge/latentdrive").bytes
@@ -81,7 +81,7 @@ class LatentDriveBridge(Node):
         self.get_logger().info(f"{len(self.lanelets)} lanelet centerlines from {lanelet2_map} "
                                f"in {time.monotonic() - t0:.2f} s")
         self.tracker = RoutePointTracker()
-        self.poses: deque = deque(maxlen=400)  # (stamp_s, x, y, yaw), ~8 s at 50 Hz
+        self.poses = PoseHistory()
 
         self.pub_route_points = self.create_publisher(PoseArray, route_points_topic, 10)
         self.pub_image = self.create_publisher(CompressedImage, self.image_out, qos_profile_sensor_data)
@@ -104,7 +104,8 @@ class LatentDriveBridge(Node):
     def on_odom(self, msg: Odometry) -> None:
         q = msg.pose.pose.orientation
         self.speed = float(msg.twist.twist.linear.x)
-        self.poses.append((_stamp_s(msg.header.stamp), msg.pose.pose.position.x, msg.pose.pose.position.y, _yaw(q)))
+        if self.poses.add(_stamp_s(msg.header.stamp), msg.pose.pose.position.x, msg.pose.pose.position.y, _yaw(q)):
+            self.get_logger().info("the clock went back: earlier poses dropped")
 
     def on_route(self, msg: LaneletRoute) -> None:
         ids = [seg.preferred_primitive.id for seg in msg.segments]
@@ -115,15 +116,12 @@ class LatentDriveBridge(Node):
                                + (f"; not in the map: {missing}" if missing else ""))
 
     def pose_at(self, stamp_s: float) -> Optional[tuple]:
-        if not self.poses:
-            return None
-        best = min(self.poses, key=lambda p: abs(p[0] - stamp_s))
-        return best if abs(best[0] - stamp_s) <= self.max_pose_gap_s else None
+        return self.poses.at(stamp_s, self.max_pose_gap_s)
 
     def on_image(self, msg: Image) -> None:
         self.n_frames += 1
         stamp_s = _stamp_s(msg.header.stamp)
-        pose = self.pose_at(stamp_s) or (self.poses[-1] if self.poses else None)
+        pose = self.pose_at(stamp_s) or self.poses.latest()
         if pose is not None:
             pts = self.tracker.points(np.array(pose[1:3]))
             if pts is not None:
