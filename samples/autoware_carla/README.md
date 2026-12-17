@@ -63,8 +63,9 @@ CARLA 14.9 GB, Autoware with LatentDrive 3.4 GB, the world model 32.9 GB. These 
 1. **Autoware.** A workspace with autoware_carla_interface_v2, `ros2/autoware_latent_drive` and
    `ros2/autoware_latent_drive_bridge` of this repository, and `autoware_launch.patch` applied to autoware_launch.
    Build the one-camera engine with `scripts/build.sh models/onnx/latent_drive/camfront-rptw-lane2-e1.onnx`.
-2. **ROS 2 middleware.** rmw_zenoh everywhere, with one router (`ros2 run rmw_zenoh_cpp rmw_zenohd`). Camera
-   frames of a few MB do not get through Cyclone DDS on a loopback with the default socket buffers.
+2. **ROS 2 middleware.** rmw_zenoh everywhere, with one router (`ros2 run rmw_zenoh_cpp rmw_zenohd`). On our
+   hosts (no multicast on the loopback, socket buffers left at 212 KB without root) Cyclone DDS lost most camera
+   frames; with Autoware's DDS settings it may work, which we did not try.
 3. **CARLA.** `CarlaUnreal.sh --ros2 -rmw=zenoh -RenderOffScreen -carla-rpc-port=<port>`.
 4. **World-model camera only: the renderer.** `carla-canvas serve` with `carla_canvas_sim_auto.yaml`, where
    cosmos-canvas, FlashDreams and rclpy (rmw_zenoh) are installed. cosmos-canvas generates only cameras that are
@@ -78,11 +79,11 @@ CARLA 14.9 GB, Autoware with LatentDrive 3.4 GB, the world model 32.9 GB. These 
      ego.spawn_lanelet_id=860 ego.spawn_s=3.0 "scenario.expected_route_lanelet_ids=[4503,1172]" \
      ego.goal_lanelet_id=1172 ego.goal_s=10.0 scenario.min_speed_kmh=null \
      autoware.boot_timeout_s=900 autoware.ready_timeout_ticks=12000 \
-     autoware.launcher.type=command "autoware.launcher.command=[<script that starts Autoware>]" \
+     autoware.launcher.type=command "autoware.launcher.command=[bash,<script that starts Autoware>,\"{scenario_bridge}\"]" \
      canvas.config=<carla_canvas_sim_auto.yaml>     # world-model camera only: the ticks wait for camera0
    ```
 
-   The script starts the scenario's bridge command and
+   The runner puts its bridge command in place of `{scenario_bridge}`; the script starts that command and
    `ros2 launch autoware_carla_interface_v2 autoware_carla_scenario.launch.xml` with
 
    ```text
