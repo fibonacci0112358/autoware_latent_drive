@@ -110,7 +110,8 @@ class RoutePointTracker:
         self.route_1m = route
         self.hint = None
 
-    def _project(self, ego_xy: np.ndarray) -> int:
+    def project(self, ego_xy: np.ndarray) -> int:
+        """The index of the 1 m vertex nearest the ego, searched near the last projection."""
         s_now = project_arclength(self.route_1m, ego_xy, self.hint)
         if self.hint is not None and np.hypot(*(self.route_1m[s_now] - ego_xy)) > HINT_RESET_M:
             s_now = project_arclength(self.route_1m, ego_xy, None)
@@ -123,7 +124,7 @@ class RoutePointTracker:
         if n == 0:
             return None
         ego_xy = np.asarray(ego_xy, np.float64)
-        s = self._project(ego_xy)
+        s = self.project(ego_xy)
         if n == 1:
             return 0.0
         a, b = (s, s + 1) if s + 1 < n else (s - 1, s)
@@ -135,6 +136,6 @@ class RoutePointTracker:
         """[K, 2] map-frame route points for the ego at ego_xy, or None without a route."""
         if len(self.route_1m) == 0:
             return None
-        s_now = self._project(np.asarray(ego_xy, np.float64))
+        s_now = self.project(np.asarray(ego_xy, np.float64))
         self.hint = s_now
         return np.array([point_ahead(self.route_1m, s_now, a) for a in self.ahead_m])

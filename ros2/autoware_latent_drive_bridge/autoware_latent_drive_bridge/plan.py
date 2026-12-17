@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Optional
 
 import numpy as np
 
@@ -71,3 +72,21 @@ def stop_at(traj: MapTrajectory, remaining_m: float, decel_mps2: float) -> MapTr
     a = np.gradient(v, t) if len(t) > 1 else np.zeros_like(v)
     yaw_rate = np.where(v > 0.0, np.gradient(traj.yaw, t), 0.0) if len(t) > 1 else np.zeros_like(v)
     return MapTrajectory(t, traj.x, traj.y, traj.yaw, v, a, yaw_rate, traj.z)
+
+
+def follow_route(route_1m: np.ndarray, s0: int, ego_xy: np.ndarray, ego_z: float, speed_mps: float,
+                 length_m: float) -> Optional[MapTrajectory]:
+    """The route ahead of the ego at a constant speed: from the ego, then the 1 m route vertices past s0 (its
+    nearest), length_m long, with headings along the steps and heading rates at that speed. None if fewer than
+    three points remain."""
+    pts = np.vstack([np.asarray(ego_xy, np.float64)[None, :2], route_1m[s0 + 1: s0 + int(length_m) + 1]])
+    keep = np.r_[True, np.hypot(*np.diff(pts, axis=0).T) > 1e-3]  # no zero-length steps
+    pts = pts[keep]
+    if len(pts) < 3:
+        return None
+    step = np.diff(pts, axis=0)
+    dist = np.concatenate([[0.0], np.cumsum(np.hypot(*step.T))])
+    yaw = np.unwrap(np.append(np.arctan2(step[:, 1], step[:, 0]), np.arctan2(step[-1, 1], step[-1, 0])))
+    t = dist / speed_mps
+    return MapTrajectory(t, pts[:, 0], pts[:, 1], yaw, np.full(len(pts), speed_mps), np.zeros(len(pts)),
+                         np.gradient(yaw, t), np.full(len(pts), ego_z))

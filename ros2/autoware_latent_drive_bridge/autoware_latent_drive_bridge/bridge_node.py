@@ -41,7 +41,7 @@ from std_msgs.msg import String
 from unique_identifier_msgs.msg import UUID
 
 from .lanelet_map import LaneletCenterlines
-from .plan import PLAN_DT_S, plan_to_map, stop_at
+from .plan import PLAN_DT_S, follow_route, plan_to_map, stop_at
 from .pose_history import PoseHistory
 from .route_points import RoutePointTracker
 
@@ -211,19 +211,8 @@ class LatentDriveBridge(Node):
         route = self.tracker.route_1m
         if len(route) < 3:
             return None
-        from .route_points import project_arclength
-        s0 = project_arclength(route, np.array(pose[1:3]), self.tracker.hint)
-        pts = route[s0: s0 + int(self.assist_length_m) + 1]
-        if len(pts) < 3:
-            return None
-        pts = np.vstack([[pose[1], pose[2]], pts[1:]])
-        seg = np.hypot(*np.diff(pts, axis=0).T)
-        dist = np.concatenate([[0.0], np.cumsum(seg)])
-        yaw = np.unwrap(np.append(np.arctan2(*np.diff(pts, axis=0).T[::-1]), np.arctan2(*np.diff(pts[-2:], axis=0)[0][::-1])))
-        v = np.full(len(pts), self.assist_speed)
-        from .plan import MapTrajectory
-        return MapTrajectory(dist / self.assist_speed, pts[:, 0], pts[:, 1], yaw, v, np.zeros(len(pts)), np.zeros(len(pts)),
-                             np.full(len(pts), pose[4]))
+        ego = np.array(pose[1:3])
+        return follow_route(route, self.tracker.project(ego), ego, pose[4], self.assist_speed, self.assist_length_m)
 
     def on_turn_timer(self) -> None:
         cmd = TurnIndicatorsCommand()
