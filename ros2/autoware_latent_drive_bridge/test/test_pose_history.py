@@ -16,3 +16,9 @@ def test_a_clock_that_goes_back_drops_the_earlier_run():
     assert h.add(10.0, 0.0, 0.0, 0.0)  # a new run restarts the simulated clock
     assert len(h) == 1
     assert h.at(10.0, 0.1)[1] == 0.0
+
+
+def test_the_pose_keeps_its_elevation():
+    h = PoseHistory()
+    h.add(10.0, 1.0, 2.0, 0.5, 25.0)
+    assert h.at(10.0, 0.1)[4] == 25.0

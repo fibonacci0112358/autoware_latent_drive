@@ -104,7 +104,8 @@ class LatentDriveBridge(Node):
     def on_odom(self, msg: Odometry) -> None:
         q = msg.pose.pose.orientation
         self.speed = float(msg.twist.twist.linear.x)
-        if self.poses.add(_stamp_s(msg.header.stamp), msg.pose.pose.position.x, msg.pose.pose.position.y, _yaw(q)):
+        pos = msg.pose.pose.position
+        if self.poses.add(_stamp_s(msg.header.stamp), pos.x, pos.y, _yaw(q), pos.z):
             self.get_logger().info("the clock went back: earlier poses dropped")
 
     def on_route(self, msg: LaneletRoute) -> None:
@@ -166,7 +167,7 @@ class LatentDriveBridge(Node):
         if traj is None:
             assist = False
             plan = np.array([[ps.pose.position.x, ps.pose.position.y, _yaw(ps.pose.orientation)] for ps in msg.poses])
-            traj = plan_to_map(plan, pose[1], pose[2], pose[3], PLAN_DT_S)
+            traj = plan_to_map(plan, pose[1], pose[2], pose[3], PLAN_DT_S, pose[4])
 
         cand = CandidateTrajectory()
         cand.header.stamp = msg.header.stamp
@@ -178,6 +179,7 @@ class LatentDriveBridge(Node):
             pt.time_from_start = Duration(sec=int(sec), nanosec=int(round((sec - int(sec)) * 1e9)))
             pt.pose.position.x = float(traj.x[i])
             pt.pose.position.y = float(traj.y[i])
+            pt.pose.position.z = float(traj.z[i])
             pt.pose.orientation.z = math.sin(traj.yaw[i] / 2.0)
             pt.pose.orientation.w = math.cos(traj.yaw[i] / 2.0)
             pt.longitudinal_velocity_mps = float(traj.v[i])
@@ -213,7 +215,8 @@ class LatentDriveBridge(Node):
         yaw = np.unwrap(np.append(np.arctan2(*np.diff(pts, axis=0).T[::-1]), np.arctan2(*np.diff(pts[-2:], axis=0)[0][::-1])))
         v = np.full(len(pts), self.assist_speed)
         from .plan import MapTrajectory
-        return MapTrajectory(dist / self.assist_speed, pts[:, 0], pts[:, 1], yaw, v, np.zeros(len(pts)), np.zeros(len(pts)))
+        return MapTrajectory(dist / self.assist_speed, pts[:, 0], pts[:, 1], yaw, v, np.zeros(len(pts)), np.zeros(len(pts)),
+                             np.full(len(pts), pose[4]))
 
     def on_turn_timer(self) -> None:
         cmd = TurnIndicatorsCommand()

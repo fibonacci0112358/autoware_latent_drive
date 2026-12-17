@@ -19,10 +19,11 @@ class MapTrajectory:
     v: np.ndarray        # [N] m/s, forward
     a: np.ndarray        # [N] m/s^2
     yaw_rate: np.ndarray
+    z: np.ndarray        # [N] map frame; the plan is planar, so the ego's elevation
 
 
 def plan_to_map(plan: np.ndarray, ego_x: float, ego_y: float, ego_yaw: float,
-                dt: float = PLAN_DT_S) -> MapTrajectory:
+                dt: float = PLAN_DT_S, ego_z: float = 0.0) -> MapTrajectory:
     """plan [P, 3] (x forward, y left, heading; base_link at the plan's stamp, the first waypoint
     one dt ahead) -> P + 1 map-frame points starting at the ego, with finite-difference speeds.
 
@@ -45,4 +46,4 @@ def plan_to_map(plan: np.ndarray, ego_x: float, ego_y: float, ego_yaw: float,
     t = np.arange(len(local)) * dt
     a = np.gradient(v, dt) if len(v) > 1 else np.zeros_like(v)
     yaw_rate = np.gradient(yaw, dt) if len(yaw) > 1 else np.zeros_like(yaw)
-    return MapTrajectory(t, x, y, yaw, v, a, yaw_rate)
+    return MapTrajectory(t, x, y, yaw, v, a, yaw_rate, np.full(len(local), ego_z))

@@ -9,7 +9,7 @@ JUMP_BACK_S = 1.0  # latentdrive_node drops its odometry history on the same jum
 
 
 class PoseHistory:
-    """(stamp_s, x, y, yaw) of the last `maxlen` odometry messages; forgotten when the clock goes back."""
+    """(stamp_s, x, y, yaw, z) of the last `maxlen` odometry messages; forgotten when the clock goes back."""
 
     def __init__(self, maxlen: int = 400) -> None:  # ~8 s at 50 Hz
         self._poses: deque = deque(maxlen=maxlen)
@@ -17,12 +17,12 @@ class PoseHistory:
     def __len__(self) -> int:
         return len(self._poses)
 
-    def add(self, stamp_s: float, x: float, y: float, yaw: float) -> bool:
+    def add(self, stamp_s: float, x: float, y: float, yaw: float, z: float = 0.0) -> bool:
         """Adds a pose; returns True when the clock went back and the older poses were dropped."""
         jumped = bool(self._poses) and stamp_s < self._poses[-1][0] - JUMP_BACK_S
         if jumped:
             self._poses.clear()
-        self._poses.append((stamp_s, x, y, yaw))
+        self._poses.append((stamp_s, x, y, yaw, z))
         return jumped
 
     def at(self, stamp_s: float, max_gap_s: float) -> Optional[tuple]:

@@ -50,3 +50,9 @@ def test_plan_to_map_rotates_and_differentiates():
     assert np.allclose(tr.y[[0, -1]], [2.0, 42.0])
     assert np.allclose(tr.v, 10.0)
     assert np.allclose(tr.a, 0.0)
+
+
+def test_plan_to_map_keeps_the_ego_elevation():
+    plan = np.array([[1.0 * (k + 1), 0.0, 0.0] for k in range(40)])
+    tr = plan_to_map(plan, 5.0, 2.0, 0.0, ego_z=25.0)
+    assert np.allclose(tr.z, 25.0)
