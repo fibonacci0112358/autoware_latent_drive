@@ -117,10 +117,19 @@ class RoutePointTracker:
         return s_now
 
     def remaining_m(self, ego_xy: np.ndarray) -> Optional[float]:
-        """Metres of route left past the ego's projection (to the goal), or None without a route."""
-        if len(self.route_1m) == 0:
+        """Metres of route left past the ego (to the goal), or None without a route: from the nearest vertex,
+        less the ego's offset along the route from it (the route is resampled every metre)."""
+        n = len(self.route_1m)
+        if n == 0:
             return None
-        return float(len(self.route_1m) - 1 - self._project(np.asarray(ego_xy, np.float64)))
+        ego_xy = np.asarray(ego_xy, np.float64)
+        s = self._project(ego_xy)
+        if n == 1:
+            return 0.0
+        a, b = (s, s + 1) if s + 1 < n else (s - 1, s)
+        seg = self.route_1m[b] - self.route_1m[a]
+        along = float(np.dot(ego_xy - self.route_1m[s], seg) / max(float(np.dot(seg, seg)), 1e-12)) * float(np.hypot(*seg))
+        return float(min(max((n - 1 - s) - along, 0.0), n - 1))
 
     def points(self, ego_xy: np.ndarray) -> Optional[np.ndarray]:
         """[K, 2] map-frame route points for the ego at ego_xy, or None without a route."""

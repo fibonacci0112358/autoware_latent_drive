@@ -55,3 +55,11 @@ def test_braking_on_a_curve_retimes_the_heading_rate():
     tr = stop_at(plan_to_map(plan, 0.0, 0.0, 0.0), remaining_m=12.0, decel_mps2=1.0)
     assert np.allclose(tr.yaw_rate, np.gradient(tr.yaw, tr.t) * (tr.v > 0.0))
     assert np.all(tr.yaw_rate[tr.v == 0.0] == 0.0)
+
+
+def test_remaining_distance_counts_from_the_ego_not_its_nearest_vertex():
+    tr = RoutePointTracker()
+    tr.set_route(np.array([[0.0, 0.0], [20.0, 0.0]]), goal_xy=np.array([20.0, 0.0]))
+    assert abs(tr.remaining_m(np.array([0.4, 0.0])) - 19.6) < 1e-9
+    assert abs(tr.remaining_m(np.array([19.8, 0.3])) - 0.2) < 1e-9
+    assert tr.remaining_m(np.array([21.0, 0.0])) == 0.0  # past the goal
