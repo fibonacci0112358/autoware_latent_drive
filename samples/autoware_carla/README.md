@@ -44,9 +44,22 @@ With CARLA's own camera, leave out carla_canvas and the renderer and use `sensor
 | CARLA, 1024 x 512, fov 62.1 | passed | 17.9 s | 1.46 (the same with ticks capped at real time) |
 | Sim-Auto, 832 x 480, fov 120, lockstep | passed | 17.8 s | about 3 |
 
+With the Sim-Auto camera, the same pipeline drove five Town10HD_Opt scenes of autoware_carla_scenario's
+`intersection_passing`, the straight one above, two left turns and a right turn among them (`scenario=intersection_passing/<kind>`,
+`ego.spawn_lanelet_id`, `scenario.expected_route_lanelet_ids`, `ego.goal_lanelet_id` as below, `ego.goal_s=10.0`):
+
+| Scene | Spawn lanelet (s) | Route | Goal lanelet | Result | Simulated drive |
+| --- | --- | --- | --- | --- | --- |
+| straight | 860 (3.0) | 4503, 1172 | 1172 | passed | 17.8 s |
+| left turn | 4275 (16.61) | 9327, 3848 | 3848 | passed | 18.8 s |
+| left turn | 8742 (31.13) | 9076, 783 | 783 | passed | 27.8 s |
+| right turn | 1676 (51.76) | 9445, 4246 | 4246 | passed | 24.9 s |
+| straight | 3468 (10.08) | 8163, 1942 | 1942 | passed | 17.5 s |
+
 On three NVIDIA H100 GPUs (CARLA; Autoware with LatentDrive; the world model), at the simulation's 0.05 s step
 with no real-time cap unless noted. LatentDrive planned at 10 Hz on every camera frame, about 3.6 ms per plan. GPU memory:
-CARLA 14.9 GB, Autoware with LatentDrive 3.4 GB, the world model 32.9 GB. These are single runs.
+CARLA 14.9 GB, Autoware with LatentDrive 3.4 GB, the world model 32.9 GB. These are single runs; in each of
+the five, Autoware's MRM went to comfortable stop at some point (see the bridge's limitations).
 
 ## Files
 
