@@ -102,17 +102,30 @@ class RoutePointTracker:
         self.route_1m = np.zeros((0, 2))
         self.hint: Optional[int] = None
 
-    def set_route(self, polyline: np.ndarray) -> None:
-        self.route_1m = resample_polyline(remove_reversals(polyline, self.reversal_rad), 1.0)
+    def set_route(self, polyline: np.ndarray, goal_xy: Optional[np.ndarray] = None) -> None:
+        """The route from its polyline; with goal_xy, the route ends at the vertex nearest the goal."""
+        route = resample_polyline(remove_reversals(polyline, self.reversal_rad), 1.0)
+        if goal_xy is not None and len(route) > 0:
+            route = route[: project_arclength(route, np.asarray(goal_xy, np.float64), None) + 1]
+        self.route_1m = route
         self.hint = None
+
+    def _project(self, ego_xy: np.ndarray) -> int:
+        s_now = project_arclength(self.route_1m, ego_xy, self.hint)
+        if self.hint is not None and np.hypot(*(self.route_1m[s_now] - ego_xy)) > HINT_RESET_M:
+            s_now = project_arclength(self.route_1m, ego_xy, None)
+        return s_now
+
+    def remaining_m(self, ego_xy: np.ndarray) -> Optional[float]:
+        """Metres of route left past the ego's projection (to the goal), or None without a route."""
+        if len(self.route_1m) == 0:
+            return None
+        return float(len(self.route_1m) - 1 - self._project(np.asarray(ego_xy, np.float64)))
 
     def points(self, ego_xy: np.ndarray) -> Optional[np.ndarray]:
         """[K, 2] map-frame route points for the ego at ego_xy, or None without a route."""
         if len(self.route_1m) == 0:
             return None
-        ego_xy = np.asarray(ego_xy, np.float64)
-        s_now = project_arclength(self.route_1m, ego_xy, self.hint)
-        if self.hint is not None and np.hypot(*(self.route_1m[s_now] - ego_xy)) > HINT_RESET_M:
-            s_now = project_arclength(self.route_1m, ego_xy, None)
+        s_now = self._project(np.asarray(ego_xy, np.float64))
         self.hint = s_now
         return np.array([point_ahead(self.route_1m, s_now, a) for a in self.ahead_m])

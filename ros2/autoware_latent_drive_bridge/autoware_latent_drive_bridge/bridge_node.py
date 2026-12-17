@@ -14,6 +14,8 @@ node supplies those inputs from a running Autoware and hands the plan back:
   initialized at a standstill), and from a standstill the one-camera models plan to stay where they are.
   While the ego is slower than start_assist_until_mps, the candidate follows the route centerline at
   start_assist_speed_mps instead; past that speed every candidate is LatentDrive's own plan.
+* goal: the route ends at the mission's goal pose, and every candidate is slowed to stop there
+  (goal_decel_mps2); the trajectory_modifier plugins of this launch have no goal stop.
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ from std_msgs.msg import String
 from unique_identifier_msgs.msg import UUID
 
 from .lanelet_map import LaneletCenterlines
-from .plan import PLAN_DT_S, plan_to_map
+from .plan import PLAN_DT_S, plan_to_map, stop_at
 from .pose_history import PoseHistory
 from .route_points import RoutePointTracker
 
@@ -72,6 +74,7 @@ class LatentDriveBridge(Node):
         self.assist_speed = float(p("start_assist_speed_mps", 0.0).value)
         self.assist_until = float(p("start_assist_until_mps", 1.5).value)
         self.assist_length_m = float(p("start_assist_length_m", 30.0).value)
+        self.goal_decel = float(p("goal_decel_mps2", 1.0).value)
         self.speed = 0.0
 
         if not lanelet2_map:
@@ -112,7 +115,8 @@ class LatentDriveBridge(Node):
         ids = [seg.preferred_primitive.id for seg in msg.segments]
         missing = [i for i in ids if i not in self.lanelets]
         polyline = self.lanelets.route_polyline(ids)
-        self.tracker.set_route(polyline)
+        goal = msg.goal_pose.position
+        self.tracker.set_route(polyline, np.array([goal.x, goal.y]))
         self.get_logger().info(f"route: {len(ids)} lanelets {ids}, {len(self.tracker.route_1m)} m"
                                + (f"; not in the map: {missing}" if missing else ""))
 
@@ -168,6 +172,9 @@ class LatentDriveBridge(Node):
             assist = False
             plan = np.array([[ps.pose.position.x, ps.pose.position.y, _yaw(ps.pose.orientation)] for ps in msg.poses])
             traj = plan_to_map(plan, pose[1], pose[2], pose[3], PLAN_DT_S, pose[4])
+        remaining = self.tracker.remaining_m(np.array(pose[1:3]))
+        if remaining is not None:  # stop at the goal, as the rule-based planner does
+            traj = stop_at(traj, remaining, self.goal_decel)
 
         cand = CandidateTrajectory()
         cand.header.stamp = msg.header.stamp

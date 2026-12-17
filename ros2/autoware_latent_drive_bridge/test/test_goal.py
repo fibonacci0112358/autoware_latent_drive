@@ -1,0 +1,35 @@
+import numpy as np
+
+from autoware_latent_drive_bridge.plan import plan_to_map, stop_at
+from autoware_latent_drive_bridge.route_points import RoutePointTracker
+
+
+def test_the_route_ends_at_the_goal():
+    tr = RoutePointTracker()
+    tr.set_route(np.array([[0.0, 0.0], [100.0, 0.0]]), goal_xy=np.array([20.0, 0.3]))
+    pts = tr.points(np.array([10.0, 0.0]))
+    assert np.allclose(pts[:, 0], [15, 20, 20, 20, 20, 20])
+    assert tr.remaining_m(np.array([10.0, 0.0])) == 10.0
+
+
+def test_without_a_goal_the_route_runs_to_its_end():
+    tr = RoutePointTracker()
+    tr.set_route(np.array([[0.0, 0.0], [100.0, 0.0]]))
+    assert tr.remaining_m(np.array([10.0, 0.0])) == 90.0
+
+
+def test_the_trajectory_stops_at_the_goal():
+    plan = np.array([[1.0 * (k + 1), 0.0, 0.0] for k in range(40)])  # 10 m/s straight ahead
+    tr = stop_at(plan_to_map(plan, 0.0, 0.0, 0.0), remaining_m=12.0, decel_mps2=1.0)
+    d = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(tr.x), np.diff(tr.y)))])
+    assert d[-1] <= 12.0 + 1e-9
+    assert tr.v[-1] == 0.0
+    assert np.all(tr.v <= np.sqrt(2.0 * 1.0 * np.maximum(12.0 - d, 0.0)) + 1e-9)
+    assert len(tr.t) == len(tr.x) == len(tr.z) == len(tr.a)
+
+
+def test_far_from_the_goal_the_trajectory_is_unchanged():
+    plan = np.array([[0.5 * (k + 1), 0.0, 0.0] for k in range(40)])  # 5 m/s, 20 m
+    before = plan_to_map(plan, 0.0, 0.0, 0.0)
+    after = stop_at(before, remaining_m=200.0, decel_mps2=1.0)
+    assert np.allclose(after.v, before.v) and len(after.t) == len(before.t)

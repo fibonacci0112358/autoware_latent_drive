@@ -25,6 +25,8 @@ mission route ──► bridge ──► route points (6, map frame) ───�
   and published just before it, so the plan of that frame never waits for them.
 - **Plan.** `latentdrive_node`'s `~/plan` (base_link, stamped with its frame) becomes map-frame
   `CandidateTrajectories` with speeds from finite differences, for `autoware_trajectory_modifier`.
+- **Goal.** The route ends at the mission's goal pose (so do the route points), and every candidate is slowed
+  to stop there at `goal_decel_mps2` (1.0 m/s²); the `trajectory_modifier` plugins of this launch have no goal stop.
 - **Start assist** (off by default). Autoware engages a stopped ego, and from a standstill the one-camera model
   plans to stay where it is. With `start_assist_speed_mps > 0`, while the ego is slower than
   `start_assist_until_mps` (1.5 m/s) the candidate follows the route centerline at that speed instead; past it,
@@ -47,7 +49,8 @@ as `/planning/scenario_planning/velocity_smoother` and which the Autoware images
 | pub | `output_turn_indicators` (`/planning/turn_indicators_cmd`) | `autoware_vehicle_msgs/TurnIndicatorsCommand` (always off) |
 
 Other parameters: `lanelet2_map_path` (required), `jpeg_quality` (95), `max_pose_gap_s` (0.1),
-`start_assist_speed_mps` (0), `start_assist_until_mps` (1.5), `start_assist_length_m` (30).
+`start_assist_speed_mps` (0), `start_assist_until_mps` (1.5), `start_assist_length_m` (30),
+`goal_decel_mps2` (1.0).
 
 The lanelet2 map must use a local projection (`projector_type: Local`, nodes with `local_x` / `local_y`): the
 bridge reads those coordinates directly, which is Autoware's map frame for such maps.
