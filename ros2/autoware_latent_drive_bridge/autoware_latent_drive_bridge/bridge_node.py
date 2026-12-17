@@ -41,7 +41,7 @@ from std_msgs.msg import String
 from unique_identifier_msgs.msg import UUID
 
 from .lanelet_map import LaneletCenterlines
-from .plan import PLAN_DT_S, follow_route, plan_to_map
+from .plan import PLAN_DT_S, duration_parts, follow_route, plan_to_map
 from .pose_history import PoseHistory
 from .route_points import RoutePointTracker
 
@@ -177,8 +177,8 @@ class LatentDriveBridge(Node):
         cand.generator_id = UUID(uuid=list(GENERATOR_UUID))
         for i in range(len(traj.t)):
             pt = TrajectoryPoint()
-            sec = traj.t[i]
-            pt.time_from_start = Duration(sec=int(sec), nanosec=int(round((sec - int(sec)) * 1e9)))
+            sec, nanosec = duration_parts(float(traj.t[i]))
+            pt.time_from_start = Duration(sec=sec, nanosec=nanosec)
             pt.pose.position.x = float(traj.x[i])
             pt.pose.position.y = float(traj.y[i])
             pt.pose.position.z = float(traj.z[i])

@@ -14,3 +14,10 @@ def test_start_assist_on_a_curve_follows_its_headings():
     assert np.allclose(np.diff(np.unwrap(traj.yaw))[2:-2], 1.0 / r, atol=0.01)  # headings follow the curve
     assert np.all(traj.yaw_rate == 0.0)  # the heading rates stay zero (see follow_route)
     assert np.all(np.diff(traj.t) > 0.0)
+
+
+def test_duration_parts_stay_in_range():
+    from autoware_latent_drive_bridge.plan import duration_parts
+    assert duration_parts(0.9999999999999999) == (1, 0)
+    assert duration_parts(1.25) == (1, 250_000_000)
+    assert duration_parts(0.0) == (0, 0)

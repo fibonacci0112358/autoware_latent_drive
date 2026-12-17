@@ -69,3 +69,9 @@ def follow_route(route_1m: np.ndarray, s0: int, ego_xy: np.ndarray, ego_z: float
     t = dist / speed_mps
     return MapTrajectory(t, pts[:, 0], pts[:, 1], yaw, np.full(len(pts), speed_mps), np.zeros(len(pts)),
                          np.zeros(len(pts)), np.full(len(pts), ego_z))
+
+
+def duration_parts(seconds: float) -> tuple:
+    """(sec, nanosec) of a non-negative duration, nanosec in [0, 1e9): rounded once, then split."""
+    sec, nanosec = divmod(int(round(seconds * 1e9)), 1_000_000_000)
+    return int(sec), int(nanosec)
