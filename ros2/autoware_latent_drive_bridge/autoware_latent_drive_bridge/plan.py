@@ -53,8 +53,11 @@ def plan_to_map(plan: np.ndarray, ego_x: float, ego_y: float, ego_yaw: float,
 def follow_route(route_1m: np.ndarray, s0: int, ego_xy: np.ndarray, ego_z: float, speed_mps: float,
                  length_m: float) -> Optional[MapTrajectory]:
     """The route ahead of the ego at a constant speed: from the ego, then the 1 m route vertices past s0 (its
-    nearest), length_m long, with headings along the steps and heading rates at that speed. None if fewer than
-    three points remain."""
+    nearest), length_m long, with headings along the steps. None if fewer than three points remain.
+
+    The heading rates stay zero on purpose. With the rates of the curve (np.gradient(yaw, t)), the ego slowed in
+    Town10's left turn left_turn_c18 until it fell back to start assist and stopped behind cross traffic, in four
+    runs of four; with zero rates it passed in two of two."""
     pts = np.vstack([np.asarray(ego_xy, np.float64)[None, :2], route_1m[s0 + 1: s0 + int(length_m) + 1]])
     keep = np.r_[True, np.hypot(*np.diff(pts, axis=0).T) > 1e-3]  # no zero-length steps
     pts = pts[keep]
@@ -65,4 +68,4 @@ def follow_route(route_1m: np.ndarray, s0: int, ego_xy: np.ndarray, ego_z: float
     yaw = np.unwrap(np.append(np.arctan2(step[:, 1], step[:, 0]), np.arctan2(step[-1, 1], step[-1, 0])))
     t = dist / speed_mps
     return MapTrajectory(t, pts[:, 0], pts[:, 1], yaw, np.full(len(pts), speed_mps), np.zeros(len(pts)),
-                         np.gradient(yaw, t), np.full(len(pts), ego_z))
+                         np.zeros(len(pts)), np.full(len(pts), ego_z))
