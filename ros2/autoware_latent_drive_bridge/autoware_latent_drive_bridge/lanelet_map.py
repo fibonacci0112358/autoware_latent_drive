@@ -3,7 +3,8 @@
 Autoware loads maps whose map_projector_info.yaml says `projector_type: Local` from the nodes'
 local_x / local_y tags, so the map frame is those coordinates. This reads the same tags, which
 keeps the route points in Autoware's map frame without a projector. The centerline is the mean of
-the two bounds resampled to the same number of points by arc length (as Autoware's fine
+the two bounds (the right one turned round when it is stored against the left one, as Lanelet2 does)
+resampled to the same number of points by arc length (as Autoware's fine
 centerline does); a lanelet's own `centerline` way, when the map has one, is used instead.
 """
 
@@ -23,6 +24,13 @@ def _resample_by_ratio(line: np.ndarray, n: int) -> np.ndarray:
         return np.repeat(line[:1], n, axis=0)
     t = np.linspace(0.0, s[-1], n)
     return np.stack([np.interp(t, s, line[:, 0]), np.interp(t, s, line[:, 1])], axis=1)
+
+
+def _runs_opposite(left: np.ndarray, right: np.ndarray) -> bool:
+    """Whether the right bound runs against the left one: its ends are nearer the left bound's opposite ends."""
+    same = np.hypot(*(left[0] - right[0])) + np.hypot(*(left[-1] - right[-1]))
+    crossed = np.hypot(*(left[0] - right[-1])) + np.hypot(*(left[-1] - right[0]))
+    return bool(crossed < same)
 
 
 class LaneletCenterlines:
@@ -53,6 +61,8 @@ class LaneletCenterlines:
             if "left" not in members or "right" not in members:
                 continue
             left, right = ways[members["left"]], ways[members["right"]]
+            if _runs_opposite(left, right):  # a bound may be stored either way; follow the left one
+                right = right[::-1]
             length = max(np.hypot(*np.diff(left, axis=0).T).sum(), np.hypot(*np.diff(right, axis=0).T).sum())
             n = max(int(math.ceil(length / resolution_m)) + 1, 2)
             self._lines[int(rel.get("id"))] = 0.5 * (_resample_by_ratio(left, n) + _resample_by_ratio(right, n))
