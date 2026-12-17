@@ -52,8 +52,9 @@ def plan_to_map(plan: np.ndarray, ego_x: float, ego_y: float, ego_yaw: float,
 def stop_at(traj: MapTrajectory, remaining_m: float, decel_mps2: float) -> MapTrajectory:
     """traj at a standstill from remaining_m ahead along its path (the goal) on: every speed is capped by what
     still allows a stop there at decel_mps2, the points from the goal on keep their place at zero speed (so
-    the trajectory keeps its geometry even at the goal), and the times follow the capped speeds, always
-    increasing. Far from the goal nothing changes."""
+    the trajectory keeps its geometry even at the goal), and the times, accelerations and heading rates
+    follow the capped speeds (the times always increasing, the heading rate zero at a standstill). Far from
+    the goal nothing changes."""
     d = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(traj.x), np.diff(traj.y)))])
     v = np.minimum(traj.v, np.sqrt(2.0 * decel_mps2 * np.maximum(remaining_m - d, 0.0)))
     if np.allclose(v, traj.v):
@@ -68,4 +69,5 @@ def stop_at(traj: MapTrajectory, remaining_m: float, decel_mps2: float) -> MapTr
         dt = step / mean if step > 1e-6 and mean > 1e-3 and (v[i] < traj.v[i] or v[i - 1] < traj.v[i - 1]) else given
         t[i] = t[i - 1] + max(dt, 1e-3)
     a = np.gradient(v, t) if len(t) > 1 else np.zeros_like(v)
-    return MapTrajectory(t, traj.x, traj.y, traj.yaw, v, a, traj.yaw_rate, traj.z)
+    yaw_rate = np.where(v > 0.0, np.gradient(traj.yaw, t), 0.0) if len(t) > 1 else np.zeros_like(v)
+    return MapTrajectory(t, traj.x, traj.y, traj.yaw, v, a, yaw_rate, traj.z)

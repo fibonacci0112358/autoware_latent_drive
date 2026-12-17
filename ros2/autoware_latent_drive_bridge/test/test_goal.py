@@ -46,3 +46,12 @@ def test_far_from_the_goal_the_trajectory_is_unchanged():
     before = plan_to_map(plan, 0.0, 0.0, 0.0)
     after = stop_at(before, remaining_m=200.0, decel_mps2=1.0)
     assert np.allclose(after.v, before.v) and len(after.t) == len(before.t)
+
+
+def test_braking_on_a_curve_retimes_the_heading_rate():
+    r, n = 20.0, 40  # a radius-20 m left turn, 1 m per 0.1 s step (10 m/s)
+    ang = np.arange(1, n + 1) * (1.0 / r)
+    plan = np.stack([r * np.sin(ang), r * (1 - np.cos(ang)), ang], axis=1)
+    tr = stop_at(plan_to_map(plan, 0.0, 0.0, 0.0), remaining_m=12.0, decel_mps2=1.0)
+    assert np.allclose(tr.yaw_rate, np.gradient(tr.yaw, tr.t) * (tr.v > 0.0))
+    assert np.all(tr.yaw_rate[tr.v == 0.0] == 0.0)
