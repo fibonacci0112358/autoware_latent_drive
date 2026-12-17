@@ -50,23 +50,22 @@ def plan_to_map(plan: np.ndarray, ego_x: float, ego_y: float, ego_yaw: float,
 
 
 def stop_at(traj: MapTrajectory, remaining_m: float, decel_mps2: float) -> MapTrajectory:
-    """traj ending at most remaining_m ahead along its path (the goal), at a standstill there: every speed is
-    capped by what still allows a stop at decel_mps2, the points past the goal are dropped, and the times
-    follow the capped speeds. Far from the goal nothing changes."""
+    """traj at a standstill from remaining_m ahead along its path (the goal) on: every speed is capped by what
+    still allows a stop there at decel_mps2, the points from the goal on keep their place at zero speed (so
+    the trajectory keeps its geometry even at the goal), and the times follow the capped speeds, always
+    increasing. Far from the goal nothing changes."""
     d = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(traj.x), np.diff(traj.y)))])
-    n = max(int(np.count_nonzero(d <= remaining_m + 1e-9)), 1)  # d never decreases: a prefix
-    cap = np.sqrt(2.0 * decel_mps2 * np.maximum(remaining_m - d[:n], 0.0))
-    v = np.minimum(traj.v[:n], cap)
-    if n < len(d) or remaining_m <= d[n - 1] + 1e-9:
-        v[-1] = 0.0
-    if n == len(d) and np.allclose(v, traj.v):
+    v = np.minimum(traj.v, np.sqrt(2.0 * decel_mps2 * np.maximum(remaining_m - d, 0.0)))
+    if np.allclose(v, traj.v):
         return traj
-    t = traj.t[:n].copy()
-    for i in range(1, n):  # the time to cover each step at its mean (capped) speed
-        if v[i] < traj.v[i] or v[i - 1] < traj.v[i - 1]:
-            step = d[i] - d[i - 1]
-            t[i] = t[i - 1] + step / max(0.5 * (v[i - 1] + v[i]), 0.05)
-        else:
-            t[i] = t[i - 1] + (traj.t[i] - traj.t[i - 1])
-    a = np.gradient(v, t) if n > 1 else np.zeros(n)
-    return MapTrajectory(t, traj.x[:n], traj.y[:n], traj.yaw[:n], v, a, traj.yaw_rate[:n], traj.z[:n])
+    t = traj.t.copy()
+    for i in range(1, len(t)):
+        given = traj.t[i] - traj.t[i - 1]
+        mean = 0.5 * (v[i - 1] + v[i])
+        step = d[i] - d[i - 1]
+        # a capped step takes as long as its distance at its mean speed; a standstill or a repeated waypoint
+        # keeps the plan's own interval
+        dt = step / mean if step > 1e-6 and mean > 1e-3 and (v[i] < traj.v[i] or v[i - 1] < traj.v[i - 1]) else given
+        t[i] = t[i - 1] + max(dt, 1e-3)
+    a = np.gradient(v, t) if len(t) > 1 else np.zeros_like(v)
+    return MapTrajectory(t, traj.x, traj.y, traj.yaw, v, a, traj.yaw_rate, traj.z)

@@ -22,10 +22,23 @@ def test_the_trajectory_stops_at_the_goal():
     plan = np.array([[1.0 * (k + 1), 0.0, 0.0] for k in range(40)])  # 10 m/s straight ahead
     tr = stop_at(plan_to_map(plan, 0.0, 0.0, 0.0), remaining_m=12.0, decel_mps2=1.0)
     d = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(tr.x), np.diff(tr.y)))])
-    assert d[-1] <= 12.0 + 1e-9
-    assert tr.v[-1] == 0.0
+    assert len(tr.t) == len(tr.x) == len(tr.z) == len(tr.a) == 41  # the geometry stays
+    assert np.all(tr.v[d >= 12.0 - 1e-9] == 0.0)  # at a standstill from the goal on
     assert np.all(tr.v <= np.sqrt(2.0 * 1.0 * np.maximum(12.0 - d, 0.0)) + 1e-9)
-    assert len(tr.t) == len(tr.x) == len(tr.z) == len(tr.a)
+    assert np.all(np.diff(tr.t) > 0.0) and np.all(np.isfinite(tr.a))
+
+
+def test_at_the_goal_the_trajectory_keeps_its_points_at_a_standstill():
+    plan = np.array([[1.0 * (k + 1), 0.0, 0.0] for k in range(40)])
+    tr = stop_at(plan_to_map(plan, 0.0, 0.0, 0.0), remaining_m=0.0, decel_mps2=1.0)
+    assert len(tr.t) == 41 and np.all(tr.v == 0.0)
+    assert np.all(np.diff(tr.t) > 0.0) and np.all(np.isfinite(tr.a))
+
+
+def test_repeated_waypoints_keep_the_times_increasing():
+    tr = stop_at(plan_to_map(np.array([[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]), 0.0, 0.0, 0.0),
+                 remaining_m=2.0, decel_mps2=1.0)
+    assert np.all(np.diff(tr.t) > 0.0) and np.all(np.isfinite(tr.a))
 
 
 def test_far_from_the_goal_the_trajectory_is_unchanged():
