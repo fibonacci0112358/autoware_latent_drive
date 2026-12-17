@@ -11,9 +11,14 @@ OSM = """<?xml version="1.0"?>
   <way id="10"><nd ref="1"/><nd ref="2"/></way>
   <way id="11"><nd ref="3"/><nd ref="4"/></way>
   <way id="12"><nd ref="4"/><nd ref="3"/></way>
+  <way id="13"><nd ref="2"/><nd ref="1"/></way>
   <relation id="100"><member type="way" ref="10" role="left"/><member type="way" ref="11" role="right"/>
     <tag k="type" v="lanelet"/></relation>
   <relation id="101"><member type="way" ref="10" role="left"/><member type="way" ref="12" role="right"/>
+    <tag k="type" v="lanelet"/></relation>
+  <relation id="102"><member type="way" ref="13" role="left"/><member type="way" ref="11" role="right"/>
+    <tag k="type" v="lanelet"/></relation>
+  <relation id="103"><member type="way" ref="13" role="left"/><member type="way" ref="12" role="right"/>
     <tag k="type" v="lanelet"/></relation>
 </osm>
 """
@@ -33,3 +38,13 @@ def test_centerline_when_the_right_bound_runs_the_other_way(tmp_path):
     line = LaneletCenterlines(str(path)).centerline(101)
     assert np.allclose(line[0], [0.0, 0.0]) and np.allclose(line[-1], [10.0, 0.0])
     assert np.allclose(line[:, 1], 0.0)
+
+
+def test_centerline_when_the_left_bound_or_both_run_the_other_way(tmp_path):
+    # the lanelet runs so that its left bound is on its left, whichever way the ways are stored
+    path = tmp_path / "map.osm"
+    path.write_text(OSM)
+    lanelets = LaneletCenterlines(str(path))
+    for lanelet_id in (102, 103):
+        line = lanelets.centerline(lanelet_id)
+        assert np.allclose(line[0], [0.0, 0.0]) and np.allclose(line[-1], [10.0, 0.0]), lanelet_id

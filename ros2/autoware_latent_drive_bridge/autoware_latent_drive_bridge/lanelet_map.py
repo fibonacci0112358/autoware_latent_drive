@@ -3,7 +3,7 @@
 Autoware loads maps whose map_projector_info.yaml says `projector_type: Local` from the nodes'
 local_x / local_y tags, so the map frame is those coordinates. This reads the same tags, which
 keeps the route points in Autoware's map frame without a projector. The centerline is the mean of
-the two bounds (the right one turned round when it is stored against the left one, as Lanelet2 does)
+the two bounds (turned to run the lanelet's way, the left bound on its left, as Lanelet2 does)
 resampled to the same number of points by arc length (as Autoware's fine
 centerline does); a lanelet's own `centerline` way, when the map has one, is used instead.
 """
@@ -31,6 +31,18 @@ def _runs_opposite(left: np.ndarray, right: np.ndarray) -> bool:
     same = np.hypot(*(left[0] - right[0])) + np.hypot(*(left[-1] - right[-1]))
     crossed = np.hypot(*(left[0] - right[-1])) + np.hypot(*(left[-1] - right[0]))
     return bool(crossed < same)
+
+
+def _align(left: np.ndarray, right: np.ndarray) -> tuple:
+    """Both bounds running the lanelet's way, as Lanelet2's align() turns them: first the right bound along the
+    left one, then both round if the left bound then lies on the right."""
+    if _runs_opposite(left, right):
+        right = right[::-1]
+    direction = (left[-1] - left[0]) + (right[-1] - right[0])
+    across = right.mean(axis=0) - left.mean(axis=0)  # from the left bound to the right one
+    if direction[0] * across[1] - direction[1] * across[0] > 0.0:  # the "right" bound is on the left
+        left, right = left[::-1], right[::-1]
+    return left, right
 
 
 class LaneletCenterlines:
@@ -61,8 +73,7 @@ class LaneletCenterlines:
             if "left" not in members or "right" not in members:
                 continue
             left, right = ways[members["left"]], ways[members["right"]]
-            if _runs_opposite(left, right):  # a bound may be stored either way; follow the left one
-                right = right[::-1]
+            left, right = _align(left, right)  # a bound may be stored either way
             length = max(np.hypot(*np.diff(left, axis=0).T).sum(), np.hypot(*np.diff(right, axis=0).T).sum())
             n = max(int(math.ceil(length / resolution_m)) + 1, 2)
             self._lines[int(rel.get("id"))] = 0.5 * (_resample_by_ratio(left, n) + _resample_by_ratio(right, n))
