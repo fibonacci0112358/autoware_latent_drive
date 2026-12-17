@@ -102,12 +102,8 @@ class RoutePointTracker:
         self.route_1m = np.zeros((0, 2))
         self.hint: Optional[int] = None
 
-    def set_route(self, polyline: np.ndarray, goal_xy: Optional[np.ndarray] = None) -> None:
-        """The route from its polyline; with goal_xy, the route ends at the vertex nearest the goal."""
-        route = resample_polyline(remove_reversals(polyline, self.reversal_rad), 1.0)
-        if goal_xy is not None and len(route) > 0:
-            route = route[: project_arclength(route, np.asarray(goal_xy, np.float64), None) + 1]
-        self.route_1m = route
+    def set_route(self, polyline: np.ndarray) -> None:
+        self.route_1m = resample_polyline(remove_reversals(polyline, self.reversal_rad), 1.0)
         self.hint = None
 
     def project(self, ego_xy: np.ndarray) -> int:
@@ -116,21 +112,6 @@ class RoutePointTracker:
         if self.hint is not None and np.hypot(*(self.route_1m[s_now] - ego_xy)) > HINT_RESET_M:
             s_now = project_arclength(self.route_1m, ego_xy, None)
         return s_now
-
-    def remaining_m(self, ego_xy: np.ndarray) -> Optional[float]:
-        """Metres of route left past the ego (to the goal), or None without a route: from the nearest vertex,
-        less the ego's offset along the route from it (the route is resampled every metre)."""
-        n = len(self.route_1m)
-        if n == 0:
-            return None
-        ego_xy = np.asarray(ego_xy, np.float64)
-        s = self.project(ego_xy)
-        if n == 1:
-            return 0.0
-        a, b = (s, s + 1) if s + 1 < n else (s - 1, s)
-        seg = self.route_1m[b] - self.route_1m[a]
-        along = float(np.dot(ego_xy - self.route_1m[s], seg) / max(float(np.dot(seg, seg)), 1e-12)) * float(np.hypot(*seg))
-        return float(min(max((n - 1 - s) - along, 0.0), n - 1))
 
     def points(self, ego_xy: np.ndarray) -> Optional[np.ndarray]:
         """[K, 2] map-frame route points for the ego at ego_xy, or None without a route."""
